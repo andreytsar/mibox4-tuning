@@ -4,6 +4,8 @@ A practical, non-root ADB optimization toolkit and Raspberry Pi daily maintenanc
 
 Built specifically for the Mi Box 4's hardware constraints (**Amlogic S905X-H quad-core Cortex-A53, Mali-450 MP GPU, 2 GB DDR3 RAM, 8 GB eMMC, 32-bit `armeabi-v7a` userspace**).
 
+![Mi Box 4 Homescreen (Projectivy Launcher)](docs/homescreen.jpg)
+
 ## Real-World Results (Verified on MIBOX4 / Android TV 12)
 
 | Metric | Before | After |
@@ -28,7 +30,8 @@ mibox4-tuning/
 ├── cron/
 │   └── crontab.example      # Example daily 04:00 crontab entry
 └── docs/
-    └── hardware-and-notes.md # Hardware breakdown & deep-dive technical notes
+    ├── hardware-and-notes.md # Hardware breakdown & deep-dive technical notes
+    └── homescreen.jpg        # Mi Box 4 homescreen screenshot (Projectivy Launcher)
 ```
 
 ## Prerequisites
