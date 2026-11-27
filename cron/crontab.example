@@ -1,0 +1,3 @@
+# Daily 04:00 maintenance of Mi Box 4 over Wi-Fi ADB
+# Replace TV_MAC, FALLBACK_IP, WIFI_IFACE, and script path with your values.
+0 4 * * * TV_MAC="aa:bb:cc:dd:ee:ff" FALLBACK_IP="192.168.1.50" WIFI_IFACE="wlan0" /home/pi/.local/bin/mibox-daily-cleanup.sh
