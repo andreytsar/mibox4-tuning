@@ -7,7 +7,8 @@ set -euo pipefail
 #   FALLBACK_IP  - Static or last-known Mi Box IP address (required if TV_MAC is unset)
 #   ADB_PORT     - ADB TCP port (default: 5555)
 #   WIFI_IFACE   - Local network interface to query ARP neighbor table (default: wlan0)
-#   LOG_FILE     - Log file path (default: $HOME/.local/state/mibox-daily-cleanup.log)
+#   LOG_FILE                 - Log file path (default: $HOME/.local/state/mibox-daily-cleanup.log)
+#   CACHE_TRIM_THRESHOLD_MB  - Only run pm trim-caches when /data free < MB (default: 1024)
 
 export HOME="${HOME:-$(eval echo ~)}"
 export PATH="/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin"
@@ -18,6 +19,7 @@ ADB_PORT="${ADB_PORT:-5555}"
 WIFI_IFACE="${WIFI_IFACE:-wlan0}"
 LOG_DIR="${HOME}/.local/state"
 LOG_FILE="${LOG_FILE:-${LOG_DIR}/mibox-daily-cleanup.log}"
+CACHE_TRIM_THRESHOLD_MB="${CACHE_TRIM_THRESHOLD_MB:-1024}"
 
 mkdir -p "$(dirname "${LOG_FILE}")"
 
@@ -77,10 +79,17 @@ if ! timeout 15 adb -s "${TARGET}" shell am force-stop com.android.vending; then
     exit 1
 fi
 
-# Trim app caches across internal storage (safe: does not touch app data/logins)
-if ! timeout 30 adb -s "${TARGET}" shell pm trim-caches 10G; then
-    log "WARN: force-stopped com.android.vending, but pm trim-caches failed on ${TARGET}"
-    exit 1
+# Only trim app caches if /data free space drops below CACHE_TRIM_THRESHOLD_MB
+# (Preserves YouTube TV Cobalt JS/bytecode/thumbnail cache for fast homescreen loads)
+avail_kb="$(timeout 10 adb -s "${TARGET}" shell "df -k /data | awk 'NR==2 {print \$4}'" 2>/dev/null | tr -d '\r' || true)"
+avail_mb="$(( ${avail_kb:-0} / 1024 ))"
+cache_action="preserved caches"
+if [[ -n "${avail_kb}" && "${avail_mb}" -lt "${CACHE_TRIM_THRESHOLD_MB}" ]]; then
+    if ! timeout 30 adb -s "${TARGET}" shell pm trim-caches 10G; then
+        log "WARN: force-stopped com.android.vending, but pm trim-caches failed on ${TARGET}"
+        exit 1
+    fi
+    cache_action="trimmed caches (was ${avail_mb}MB < ${CACHE_TRIM_THRESHOLD_MB}MB)"
 fi
 
 # Kill safe-to-kill cached/background processes to release RAM & ZRAM pages
@@ -99,4 +108,4 @@ done
 
 avail="$(timeout 10 adb -s "${TARGET}" shell "df -h /data | awk 'NR==2 {print \$4}'" 2>/dev/null | tr -d '\r' || true)"
 mem_avail="$(timeout 10 adb -s "${TARGET}" shell "awk '/MemAvailable:/ {printf \"%dMB\", \$2/1024}' /proc/meminfo" 2>/dev/null | tr -d '\r' || true)"
-log "OK: cleaned com.android.vending, trimmed caches, ran am kill-all + send-trim-memory on ${TARGET} (/data avail: ${avail:-unknown}, MemAvail: ${mem_avail:-unknown})"
+log "OK: cleaned com.android.vending, ${cache_action}, ran am kill-all + send-trim-memory on ${TARGET} (/data avail: ${avail:-unknown}, MemAvail: ${mem_avail:-unknown})"

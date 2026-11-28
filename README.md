@@ -73,9 +73,9 @@ Or run individual modules:
 ./scripts/optimize-mibox4.sh --settings <MIBOX_IP>:5555       # Zero animations, disable telemetry/scanning, enable compaction
 ./scripts/optimize-mibox4.sh --process-limit <MIBOX_IP>:5555  # Set max_cached_processes=4 and clear mOverrideMaxCachedProcesses=32
 ./scripts/optimize-mibox4.sh --debloat <MIBOX_IP>:5555        # Disable Xiaomi/Google TV bloat (safely skips stock launcher unless an alt launcher is installed)
-./scripts/optimize-mibox4.sh --bg-restrict <MIBOX_IP>:5555    # Restrict Play Store & streaming apps from running in background
+./scripts/optimize-mibox4.sh --bg-restrict <MIBOX_IP>:5555    # Restrict Play Store & streaming apps in background (keeps YouTube warm)
 ./scripts/optimize-mibox4.sh --aot-compile <MIBOX_IP>:5555    # AOT-compile core launcher & streaming apps with `speed`
-./scripts/optimize-mibox4.sh --clean <MIBOX_IP>:5555          # Trim caches, run `am kill-all`, and send `trim-memory`
+./scripts/optimize-mibox4.sh --clean <MIBOX_IP>:5555          # Run `am kill-all` + `trim-memory` (trims caches only if /data < 1 GB)
 ```
 
 > **Safety guard:** `--debloat` will **not** disable the stock launcher (`com.google.android.tvlauncher`) unless an alternative launcher (such as Projectivy Launcher `com.spocky.projengmenu` or FLauncher `me.efesser.flauncher`) is installed and enabled, and you pass `--disable-stock-launcher`.
@@ -101,7 +101,7 @@ What the daily job does:
 1. Resolves the Mi Box IP from the ARP neighbor table by MAC (with `FALLBACK_IP` fallback) and retries Wi-Fi ADB up to 5 times.
 2. Skips if Google Play Store is currently open in the foreground.
 3. Force-stops `com.android.vending` (prevents background executor stalls over multi-day uptimes).
-4. Runs `pm trim-caches 10G` (clears app caches without touching app data or logins).
+4. Runs `pm trim-caches 10G` **only** if `/data` free space drops below `CACHE_TRIM_THRESHOLD_MB` (default `1024` MB), preserving YouTube TV's Cobalt JS/bytecode/thumbnail cache for fast homescreen loads.
 5. Runs `am kill-all` to reclaim RAM and ZRAM pages from cached/background processes.
 6. Runs `cmd activity send-trim-memory` (`COMPLETE` with `RUNNING_CRITICAL` fallback) on long-lived processes.
 7. Logs `/data` free space and `MemAvailable` to `~/.local/state/mibox-daily-cleanup.log` (auto-trimmed to the last 200 lines).

@@ -140,6 +140,7 @@ if [[ "${DO_SETTINGS}" -eq 1 ]]; then
         settings put global verifier_verify_adb_installs 0
         settings put global patchwall_enable false
         settings put secure location_mode 0
+        settings put secure screensaver_enabled 0
 
         # Ensure ZRAM and cached-app compaction are active
         settings put global zram_enabled 1
@@ -202,6 +203,7 @@ if [[ "${DO_DEBLOAT}" -eq 1 ]]; then
         com.mitv.videoplayer
 
         # Google TV / Android TV bloat & unused services
+        com.google.android.backdrop
         com.google.android.feedback
         com.google.android.katniss
         com.google.android.marvin.talkback
@@ -252,12 +254,13 @@ fi
 # 4. Restrict background activity for Play Store & streaming apps
 if [[ "${DO_BG_RESTRICT}" -eq 1 ]]; then
     echo "==> [bg-restrict] Restricting background execution for Play Store and streaming apps..."
+    # Note: com.google.android.youtube.tv is intentionally excluded; restricting background
+    # execution on Cobalt forces slow cold JS-engine boots on Cortex-A53.
     BG_RESTRICT_PKGS=(
         com.android.vending
         com.netflix.ninja
         com.spotify.tv.android
         com.disney.disneyplus
-        com.google.android.youtube.tv
     )
     for pkg in "${BG_RESTRICT_PKGS[@]}"; do
         if is_installed "${pkg}"; then
@@ -287,9 +290,12 @@ fi
 
 # 6. Cache & live memory cleanup
 if [[ "${DO_CLEAN}" -eq 1 ]]; then
-    echo "==> [clean] Trimming caches, killing cached processes, and sending trim-memory..."
+    echo "==> [clean] Killing cached processes, sending trim-memory (and trimming caches only if /data < 1024 MB)..."
     adb_shell '
-        pm trim-caches 10G >/dev/null 2>&1 || true
+        avail_kb="$(df -k /data | awk "NR==2 {print \$4}")"
+        if [ -n "$avail_kb" ] && [ "$avail_kb" -lt 1048576 ]; then
+            pm trim-caches 10G >/dev/null 2>&1 || true
+        fi
         am kill-all >/dev/null 2>&1 || true
         for proc in com.android.tv.settings com.google.android.inputmethod.latin com.google.android.gms com.spocky.projengmenu com.android.systemui com.google.android.apps.mediashell; do
             cmd activity send-trim-memory "$proc" COMPLETE >/dev/null 2>&1 || \

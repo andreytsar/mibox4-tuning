@@ -39,6 +39,11 @@ The Mi Box 4's Linux `4.9.269` kernel lacks cgroup v2 `cgroup.freeze` support (`
 - ZRAM (~58 MB physical RAM for ~174 MB swapped = ~3.0–3.4× compression) is beneficial on a 2 GB device; `am kill-all` + `send-trim-memory` frees swapped pages belonging to killable processes without needing root `swapoff`/`swapon`.
 
 ### 5. Optional Further Improvements
-- **Disable Ambient Mode (`com.google.android.backdrop`)** + `screensaver_enabled=0`: frees ~57 MB PSS (~124 MB RSS) if you don't use screensaver slideshows.
+- **Ambient Mode (`com.google.android.backdrop`) + `screensaver_enabled=0` (now included in `--debloat`/`--settings`):** eliminates `backdrop` (~168 MB RES) plus its two Chromium WebView processes (~190 MB RES), reclaiming **~358 MB RES** and reducing ZRAM swap pressure.
 - **Use 5 GHz Wi-Fi (802.11ac) or USB-to-Ethernet:** avoids 2.4 GHz (65–72 Mbps link) bottlenecks for high-bitrate streaming and seeking.
 - **Optional additional debloat (if unused):** `com.google.android.apps.mediashell` (Chromecast built-in, ~28–69 MB), `com.amazon.amazonvideo.livingroom`, `com.google.android.youtube.tvmusic`.
+
+### 6. YouTube TV (Cobalt) Homescreen Startup Tuning
+- **Preserve app caches unless storage is actually low:** YouTube TV (`com.google.android.youtube.tv`) runs on the **Cobalt** web engine and stores its JavaScript bundle, bytecode cache, HTTP cache, and homescreen thumbnails in app cache. Running `pm trim-caches 10G` nightly forces a full re-download and JS re-parse on the quad-core Cortex-A53 CPU. Both `optimize-mibox4.sh --clean` and `rpi-daily-cleanup.sh` now skip cache trimming while `/data` has at least `1024 MB` free (`CACHE_TRIM_THRESHOLD_MB`).
+- **Keep YouTube excluded from `RUN_IN_BACKGROUND=ignore`:** Restricting background execution on YouTube TV prevents warm resumes and forces slow cold Cobalt startups.
+- **Avoid advertising a dead IPv6 route on local SoftAP hotspots:** If the Mi Box connects through a Raspberry Pi / Linux hotspot whose uplink is IPv4-only, set `ipv6.method=disabled` on the AP profile so Android TV does not receive a dead `::/0` default route.

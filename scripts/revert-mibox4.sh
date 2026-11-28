@@ -29,6 +29,7 @@ adb -s "${TARGET}" shell '
     settings put global netstats_enabled 1
     settings put global package_verifier_enable 1
     settings put global verifier_verify_adb_installs 1
+    settings put secure screensaver_enabled 1
     settings delete global activity_manager_constants
     settings put global device_config_sync_disabled 0
     device_config set_sync_disabled_for_tests none 2>/dev/null || true
