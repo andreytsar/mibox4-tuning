@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-set -euo pipefail
+set -Eeuo pipefail
 
 # Daily Mi Box 4 maintenance over Wi-Fi ADB (designed for Raspberry Pi / Linux cron).
 # Configure via environment variables:
@@ -29,6 +29,14 @@ log() {
     printf '%s %s\n' "$(date '+%Y-%m-%d %H:%M:%S')" "$*" >> "${LOG_FILE}"
 }
 
+on_error() {
+    local rc=$?
+    local line="${1:-?}"
+    local cmd="${2:-unknown}"
+    log "ERROR: unexpected failure (exit ${rc}) at line ${line}: ${cmd}"
+}
+trap 'on_error "${LINENO}" "${BASH_COMMAND}"' ERR
+
 # Keep log file bounded to the last 200 lines
 if [[ -f "${LOG_FILE}" ]]; then
     tail -n 200 "${LOG_FILE}" > "${LOG_FILE}.tmp" && mv "${LOG_FILE}.tmp" "${LOG_FILE}"
@@ -37,9 +45,9 @@ fi
 # Resolve TV IP from neighbor table by MAC if provided (check WIFI_IFACE first, then all interfaces), otherwise use FALLBACK_IP
 TV_IP=""
 if [[ -n "${TV_MAC}" ]]; then
-    TV_IP="$(ip -4 neigh show dev "${WIFI_IFACE}" 2>/dev/null | awk -v mac="${TV_MAC}" 'tolower($0) ~ tolower(mac) {print $1; exit}')"
+    TV_IP="$( (ip -4 neigh show dev "${WIFI_IFACE}" 2>/dev/null || true) | awk -v mac="${TV_MAC}" 'tolower($0) ~ tolower(mac) {print $1; exit}' )"
     if [[ -z "${TV_IP}" ]]; then
-        TV_IP="$(ip -4 neigh show 2>/dev/null | awk -v mac="${TV_MAC}" 'tolower($0) ~ tolower(mac) {print $1; exit}')"
+        TV_IP="$( (ip -4 neigh show 2>/dev/null || true) | awk -v mac="${TV_MAC}" 'tolower($0) ~ tolower(mac) {print $1; exit}' )"
     fi
 fi
 if [[ -z "${TV_IP}" ]]; then
@@ -48,7 +56,7 @@ fi
 TARGET="${TV_IP}:${ADB_PORT}"
 
 cleanup_disconnect() {
-    timeout 5 adb disconnect "${TARGET}" >/dev/null 2>&1 || true
+    [[ -n "${TARGET:-}" ]] && timeout 5 adb disconnect "${TARGET}" >/dev/null 2>&1 || true
 }
 trap cleanup_disconnect EXIT
 
